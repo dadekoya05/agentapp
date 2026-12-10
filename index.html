@@ -114,6 +114,7 @@
  <p><small>CSV columns: name, brokerage, phone, email, website, area. Only name is required. Duplicates are skipped.</small></p>
  <input type="file" id="agentFile" accept=".csv">
  <button class="alt" onclick="exportAgents()">Export agents (CSV)</button>
+ <label>Import phone numbers (CSV with name, brokerage, phone, email, website)<input type="file" id="phoneFile" accept=".csv" onchange="if(this.files[0])importPhones(this.files[0]);this.value=''"></label>
  <button class="alt" onclick="clearAgents()">Clear all agents</button>
  <h4>Add one agent</h4>
  <div class="grid">
@@ -321,6 +322,38 @@ function renderAgents(){
    `<label>Notes (what they said)<textarea rows="2" onchange="updQuiet(${a.id},'notes',this.value)">${esc(a.notes)}</textarea></label>`+
    `<a href="#" onclick="delAgent(${a.id});return false"><small>remove</small></a></div>`;
  }).join(''):'<div class="card">No agents to show. Import a CSV or add one above.</div>';
+}
+
+/* Merge phone numbers from a second source into agents you already have.
+   Matches on first + last name, and on brokerage when both sides have one. */
+function nameKey(s){
+ const p=(s||'').toLowerCase().replace(/[^a-z\s]/g,' ').replace(/\b(jr|sr|ii|iii|iv)\b/g,' ').split(/\s+/).filter(Boolean);
+ return p.length>=2?p[0]+' '+p[p.length-1]:p.join(' ');
+}
+function brokerKey(s){return (s||'').toLowerCase().replace(/[^a-z0-9]/g,'');}
+function importPhones(file){
+ const rd=new FileReader();
+ rd.onload=()=>{
+  const rows=parseCSV(rd.result.trim());
+  const keys=rows[0].map(k=>k.trim().toLowerCase());
+  const list=rows.slice(1).filter(r=>r.some(x=>x.trim())).map(r=>{const o={};keys.forEach((k,i)=>o[k]=(r[i]||'').trim());return o;});
+  const agents=getAgents(),byName={};
+  agents.forEach(a=>{const k=nameKey(a.name);(byName[k]=byName[k]||[]).push(a);});
+  let updated=0,ambiguous=0;
+  list.forEach(o=>{
+   let pool=byName[nameKey(o.name)]||[];
+   const bk=brokerKey(o.brokerage);
+   if(bk)pool=pool.filter(a=>{const ab=brokerKey(a.brokerage);return !ab||ab.includes(bk)||bk.includes(ab);});
+   if(pool.length>1){ambiguous++;return;}
+   if(pool.length!==1)return;
+   const a=pool[0];let changed=false;
+   ['phone','email','website'].forEach(f=>{if(!a[f]&&o[f]){a[f]=o[f];changed=true;}});
+   if(changed)updated++;
+  });
+  setAgents(agents);renderAgents();
+  $('agentMsg').textContent=updated+' agents updated with contact details. '+ambiguous+' skipped because the name matched more than one agent. Check each number when you call, since matches are by name.';
+ };
+ rd.readAsText(file);
 }
 
 /* Live source: New York State Department of State open data (active licensees).
