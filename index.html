@@ -341,8 +341,8 @@ async function liveLookup(){
  const limit=parseInt($('howMany').value)||50;
  $('agentMsg').textContent='Fetching agents for '+loc+'...';
  try{
-  const where="license_type_name='REAL ESTATE SALESPERSON' AND (upper(business_city)='"+term+"' OR upper(county)='"+term+"')";
-  const url=NY_URL+'?$limit='+limit+'&$order=license_expiration_date DESC&$where='+encodeURIComponent(where);
+  const where="license_holder_name IS NOT NULL AND (upper(business_city)='"+term+"' OR upper(county)='"+term+"')";
+  const url=NY_URL+'?$limit='+limit+'&$where='+encodeURIComponent(where);
   const r=await fetch(url);
   if(!r.ok)throw new Error('State data error '+r.status);
   const rows=await r.json();
