@@ -104,7 +104,9 @@
   </select></label>
  </div>
  <label>How many to fetch<input id="howMany" type="number" value="50" min="1" max="500"></label>
+ <label>Apify token (stored only in this browser)<input id="apifyKey" type="password" placeholder="paste your Apify token" onchange="saveApify()"></label>
  <button onclick="liveLookup()">Fetch agents for this area</button>
+ <button class="alt" onclick="apifyFetch()">Fetch with phone numbers (Apify)</button>
  <small id="agentMsg">Fetch pulls active New York State licensed agents. Phone numbers are not in that data, so add them as you find them.</small>
  <p id="stats"></p>
 </div>
@@ -354,6 +356,70 @@ function importPhones(file){
   $('agentMsg').textContent=updated+' agents updated with contact details. '+ambiguous+' skipped because the name matched more than one agent. Check each number when you call, since matches are by name.';
  };
  rd.readAsText(file);
+}
+
+/* Second live source: a realtor.com agents scraper on Apify. It returns phone numbers.
+   Agents that match someone already in your list get their phone filled in; the rest are added. */
+const APIFY_ACTOR='lentic_clockss~realtor-com-agents-scraper';
+$('apifyKey').value=localStorage.getItem('apifyKey')||'';
+function saveApify(){localStorage.setItem('apifyKey',$('apifyKey').value.trim());}
+function pickField(o,keys){
+ for(const k of keys){const v=o[k];if(v)return typeof v==='string'?v:(v.name||v.number||'');}
+ return '';
+}
+function mergeContacts(list){
+ const agents=getAgents(),byName={};
+ agents.forEach(a=>{const k=nameKey(a.name);(byName[k]=byName[k]||[]).push(a);});
+ let updated=0,ambiguous=0;const fresh=[];
+ list.forEach(o=>{
+  if(!o.name)return;
+  let pool=byName[nameKey(o.name)]||[];
+  const bk=brokerKey(o.brokerage);
+  if(bk)pool=pool.filter(a=>{const ab=brokerKey(a.brokerage);return !ab||ab.includes(bk)||bk.includes(ab);});
+  if(pool.length>1){ambiguous++;return;}
+  if(pool.length===1){
+   const a=pool[0];let changed=false;
+   ['phone','email','website'].forEach(f=>{if(!a[f]&&o[f]){a[f]=o[f];changed=true;}});
+   if(changed)updated++;
+   return;
+  }
+  fresh.push(o);
+ });
+ setAgents(agents);
+ const added=addMany(fresh);
+ return {updated,ambiguous,added};
+}
+async function apifyFetch(){
+ const loc=$('loc').value.trim(),tok=localStorage.getItem('apifyKey');
+ if(!tok){$('agentMsg').textContent='Paste your Apify token first.';return;}
+ if(!/,|^\d{5}$/.test(loc)){$('agentMsg').textContent='For this fetch, type the area as City, ST (for example New York, NY) or a ZIP code.';return;}
+ if(!confirm('This runs the Apify scraper for '+loc+' and uses your Apify credits. It can take a few minutes. Continue?'))return;
+ $('agentMsg').textContent='Running the scraper for '+loc+'. Keep this page open, it can take a few minutes...';
+ try{
+  const r=await fetch('https://api.apify.com/v2/acts/'+APIFY_ACTOR+'/run-sync-get-dataset-items?token='+encodeURIComponent(tok),{
+   method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:loc})
+  });
+  if(!r.ok)throw new Error('Apify error '+r.status+'. Check the token, your credits, and that the area is spelled City, ST.');
+  const items=await r.json();
+  if(!items.length)throw new Error('no agents came back');
+  const limit=parseInt($('howMany').value)||50;
+  const list=items.slice(0,limit).map(o=>({
+   name:pickField(o,['name','fullName','agentName']),
+   brokerage:pickField(o,['brokerage','broker','brokerName','brokerageName','office','officeName']),
+   phone:pickField(o,['phone','directPhone','mobilePhone','officePhone']),
+   email:pickField(o,['email']),
+   website:pickField(o,['website','profileUrl','url']),
+   area:loc
+  }));
+  const res=mergeContacts(list);
+  $('agentMsg').textContent=res.updated+' existing agents got phone details, '+res.added+' new agents added, '+res.ambiguous+' skipped as ambiguous.';
+ }catch(e){
+  /* Apify failed, ran out of credits, or returned nothing: fall back to the free state list. */
+  const why=e.message;
+  $('agentMsg').textContent='Apify did not work ('+why+'). Switching to the free New York State list...';
+  await liveLookup();
+  $('agentMsg').textContent='Apify did not work ('+why+'), so the free state list was used instead. Those agents have no phone numbers yet. '+$('agentMsg').textContent;
+ }
 }
 
 /* Live source: New York State Department of State open data (active licensees).
