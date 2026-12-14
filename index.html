@@ -35,26 +35,35 @@
 <div class="tabs">
  <button id="t1" class="on" onclick="tab(1)">Deal Analyzer</button>
  <button id="t2" onclick="tab(2)">Agent Tracker</button>
+ <button id="t3" onclick="tab(3)">Distress Leads</button>
 </div>
 
 <!-- ================= DEAL ANALYZER ================= -->
 <div id="p1">
 <div class="card">
- <label>RentCast API key (stored only in this browser)<input id="apikey" type="password" placeholder="paste your key"></label>
+ <details><summary>RentCast key (needed for the address lookup)</summary>
+ <label>Paste your key, no spaces. It is stored only in this browser.<input id="apikey" type="password" placeholder="paste your key"></label>
  <button class="alt" onclick="saveKey()">Save key</button>
+ </details>
 </div>
 
 <div class="card"><h3>Property</h3><div class="grid">
- <label>Address (street, city, state, zip)<input id="address"></label>
+ <label>Address (street, city, state, zip)<input id="address" placeholder="123 Main St, Brooklyn, NY 11201"></label>
+ <label>Asking price ($)<input id="listing" type="number"></label>
+</div>
+<details style="margin-top:10px"><summary>Optional details (the lookup fills these in, change any you know)</summary>
+<div class="grid">
  <label>Lot / Block<input id="lotblock"></label>
- <label>Listing / asking price ($)<input id="listing" type="number"></label>
  <label>Square footage<input id="sqft" type="number"></label>
  <label>Estimated repairs ($)<input id="repairs" type="number" value="0"></label>
- <label>Your ARV override ($, optional)<input id="arvOverride" type="number"></label>
- <label>Your market value ($, optional)<input id="mvOverride" type="number"></label>
  <label>Monthly rent ($)<input id="rent" type="number"></label>
+ <label>Your ARV ($)<input id="arvOverride" type="number"></label>
+ <label>Your market value ($)<input id="mvOverride" type="number"></label>
 </div>
-<button onclick="lookup()">Look up address (RentCast)</button>
+<small>The lookup uses the estimated market value as the ARV. If the house needs work, type your own ARV here.</small>
+</details>
+<button onclick="analyzeNow()">Analyze this deal</button>
+<button class="alt" onclick="lookup()">Look up address only</button>
 <button class="alt" onclick="sendToAgents()">Find agents near this address</button>
 <small id="lookupMsg"></small>
 </div>
@@ -62,12 +71,12 @@
 <div class="card hide" id="titleCard"><h3>Title and ownership check</h3><div class="res" id="titleRes"></div>
 <p><small>Public record data, not a title search. Liens and encumbrances still need a title company.</small></p></div>
 
-<div class="card"><h3>Comps</h3>
- <p>One per line: <code>sale price, square feet</code>. The lookup fills these in, or paste your own.</p>
+<div class="card"><details><summary><b>Comps</b> (the lookup fills these in, tap to edit)</summary>
+ <p>One per line: <code>sale price, square feet</code></p>
  <textarea id="comps" rows="4"></textarea>
-</div>
+</details></div>
 
-<div class="card"><h3>Assumptions</h3><div class="grid">
+<div class="card"><details><summary><b>Assumptions</b> (the defaults are fine, tap to change)</summary><div class="grid">
  <label>Holding months<input id="holdMonths" type="number" value="6"></label>
  <label>Holding cost per month ($)<input id="holdCost" type="number" value="1000"></label>
  <label>Selling costs (% of ARV)<input id="sellPct" type="number" value="8"></label>
@@ -79,7 +88,7 @@
  <label>Vacancy (%)<input id="vac" type="number" value="5"></label>
  <label>Maintenance (% of rent)<input id="maint" type="number" value="8"></label>
  <label>Appreciation per year (%)<input id="appr" type="number" value="3"></label>
-</div></div>
+</div></details></div>
 
 <button onclick="runSingle()">Run the numbers</button>
 <button class="alt" onclick="saveDeal()">Save deal</button>
@@ -132,6 +141,26 @@
 <div id="agentList"></div>
 </div>
 
+<!-- ================= DISTRESS LEADS ================= -->
+<div id="p3" class="hide">
+<div class="card">
+ <h3>Distress leads (NYC open data)</h3>
+ <p><small>Finds buildings showing signs of trouble and who owns them. New York City only for now. Free data, no keys needed.</small></p>
+ <div class="grid">
+  <label>Borough<select id="lBoro"><option>BROOKLYN</option><option>BRONX</option><option>QUEENS</option><option>MANHATTAN</option><option>STATEN ISLAND</option></select></label>
+  <label>How many leads<input id="lLimit" type="number" value="25" min="5" max="100"></label>
+  <label>ACRIS document type code<input id="lDoc" value="LP"></label>
+ </div>
+ <label style="margin-top:8px"><input type="checkbox" id="lHpd" checked>Buildings with open Class C (immediately hazardous) HPD violations, with owner contacts</label>
+ <label><input type="checkbox" id="lAcris" checked>Recent lis pendens filings from ACRIS (pre-foreclosure)</label>
+ <button onclick="runLeadSearch()">Find leads</button>
+ <button class="alt" onclick="exportLeads()">Export saved leads (CSV)</button>
+ <p><small id="leadMsg"></small></p>
+</div>
+<div id="leadOut"></div>
+<div class="card"><h3>Saved leads</h3><div id="savedLeads"></div></div>
+</div>
+
 <script>
 const $=id=>document.getElementById(id);
 const n=id=>parseFloat($(id).value)||0;
@@ -140,8 +169,7 @@ const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&g
 let last=null;
 
 function tab(i){
- $('p1').classList.toggle('hide',i!==1);$('p2').classList.toggle('hide',i!==2);
- $('t1').classList.toggle('on',i===1);$('t2').classList.toggle('on',i===2);
+ [1,2,3].forEach(k=>{$('p'+k).classList.toggle('hide',i!==k);$('t'+k).classList.toggle('on',i===k);});
  if(i===2)renderAgents();
 }
 function download(name,text){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'text/csv'}));a.download=name;a.click();}
@@ -172,6 +200,8 @@ async function rc(path,params){
  const key=localStorage.getItem('rcKey');
  if(!key)throw new Error('Add your RentCast API key first.');
  const r=await fetch('https://api.rentcast.io/v1/'+path+'?'+new URLSearchParams(params),{headers:{'X-Api-Key':key,'accept':'application/json'}});
+ if(r.status===401)throw new Error('RentCast rejected the key (401). Open the RentCast key section, paste the key again with no spaces, and tap Save key.');
+ if(r.status===429)throw new Error('You have used up your RentCast lookups for this month (429).');
  if(!r.ok)throw new Error('RentCast error '+r.status);
  return r.json();
 }
@@ -325,6 +355,162 @@ function renderAgents(){
    `<a href="#" onclick="delAgent(${a.id});return false"><small>remove</small></a></div>`;
  }).join(''):'<div class="card">No agents to show. Import a CSV or add one above.</div>';
 }
+
+/* One button: look the address up if needed, then run the numbers. */
+async function analyzeNow(){
+ if(!n('listing')){$('lookupMsg').textContent='Enter the asking price first.';return;}
+ const needs=!n('arvOverride')||!n('rent');
+ let pre='';
+ if($('address').value.trim()&&needs){
+  if(localStorage.getItem('rcKey'))await lookup();
+  else pre='No RentCast key saved, so the address could not be looked up. ';
+ }
+ if(!n('arvOverride')&&!(n('sqft')&&compsPPSF($('comps').value))){
+  $('lookupMsg').textContent=pre+$('lookupMsg').textContent+' I still need an ARV. Open Optional details and type one, or save your RentCast key so the lookup can find it.';
+  return;
+ }
+ runSingle();
+}
+
+/* ================= DISTRESS LEADS (NYC open data, free) ================= */
+const NYC='https://data.cityofnewyork.us/resource/';
+const BORO={'MANHATTAN':'1','BRONX':'2','BROOKLYN':'3','QUEENS':'4','STATEN ISLAND':'5'};
+let leadRes=[];
+
+async function soda(id,params){
+ const r=await fetch(NYC+id+'.json?'+new URLSearchParams(params));
+ if(!r.ok){let t='';try{t=(await r.text()).slice(0,200);}catch(_){}throw new Error('NYC data error '+r.status+(t?' - '+t:''));}
+ return r.json();
+}
+/* Looks up many ids at once. Tries one way of writing the ids, and the other way if the server rejects it. */
+async function inQuery(id,field,ids,extra,quoted){
+ const list=[...new Set(ids.filter(Boolean))];
+ let out=[];
+ for(let i=0;i<list.length;i+=100){
+  const chunk=list.slice(i,i+100);
+  const run=async q=>{
+   const vals=chunk.map(v=>q?`'${v}'`:v).join(',');
+   return soda(id,{...extra,$where:`${field} in(${vals})`,$limit:5000});
+  };
+  try{out=out.concat(await run(quoted));}catch(e){out=out.concat(await run(!quoted));}
+ }
+ return out;
+}
+function baseLead(o){return Object.assign({address:'',regId:'',classC:0,lisPendens:false,owner:'',ownerAddr:'',agent:'',parties:[],signals:[],recorded:''},o);}
+
+/* HPD: buildings with the most open Class C violations */
+async function findViolationLeads(boro,limit){
+ const rows=await soda('wvxf-dwi5',{
+  $select:'registrationid,block,lot,housenumber,streetname,postcode,count(*) as open_c',
+  $where:`upper(borough)='${boro}' AND class='C' AND violationstatus='Open'`,
+  $group:'registrationid,block,lot,housenumber,streetname,postcode',
+  $order:'open_c DESC',
+  $limit:limit
+ });
+ return rows.map(o=>baseLead({
+  key:BORO[boro]+'-'+parseInt(o.block||0)+'-'+parseInt(o.lot||0),
+  address:[o.housenumber,o.streetname].filter(Boolean).join(' ')+', '+boro+(o.postcode?' '+String(o.postcode).split('.')[0]:''),
+  regId:o.registrationid||'',
+  classC:parseInt(o.open_c)||0
+ }));
+}
+/* HPD registration contacts: who owns and manages each building */
+async function addOwners(leads){
+ const rows=await inQuery('feu5-w2e2','registrationid',leads.map(l=>l.regId),{},false);
+ const by={};rows.forEach(r=>{(by[r.registrationid]=by[r.registrationid]||[]).push(r);});
+ const nm=r=>r.corporationname||[r.firstname,r.lastname].filter(Boolean).join(' ');
+ const ad=r=>[[r.businesshousenumber,r.businessstreetname].filter(Boolean).join(' '),r.businesscity,r.businessstate,r.businesszip].filter(Boolean).join(', ');
+ leads.forEach(l=>{
+  const cs=by[l.regId]||[];
+  const pick=t=>cs.find(c=>c.type===t&&nm(c));
+  const o=['CorporateOwner','IndividualOwner','HeadOfficer','Officer'].map(pick).find(Boolean);
+  const a=pick('Agent');
+  if(o){l.owner=nm(o);l.ownerAddr=ad(o);}
+  if(a)l.agent=nm(a);
+  if(!l.regId)l.signals.push('No HPD registration on file');
+ });
+}
+/* ACRIS: recent lis pendens filings (the first public step of a foreclosure) */
+async function findLisPendens(boro,limit,docType){
+ const masters=await soda('bnx9-e6tj',{$where:`doc_type='${docType}'`,$order:'document_id DESC',$limit:400});
+ if(!masters.length)throw new Error('no filings found for document type '+docType+', check the code');
+ const legals=await inQuery('8h5j-fqxa','document_id',masters.map(m=>m.document_id),{},true);
+ const lg={};
+ legals.forEach(l=>{if(String(l.borough)===BORO[boro]&&!lg[l.document_id])lg[l.document_id]=l;});
+ const hit=masters.filter(m=>lg[m.document_id]).slice(0,limit);
+ const parties=await inQuery('636b-3b5g','document_id',hit.map(m=>m.document_id),{},true);
+ return hit.map(m=>{
+  const l=lg[m.document_id],d=String(m.document_id);
+  const names=[...new Set(parties.filter(p=>p.document_id===m.document_id).map(p=>p.name).filter(Boolean))];
+  return baseLead({
+   key:BORO[boro]+'-'+parseInt(l.block||0)+'-'+parseInt(l.lot||0),
+   address:[l.street_number,l.street_name].filter(Boolean).join(' ')+', '+boro,
+   lisPendens:true,
+   recorded:d.slice(0,4)+'-'+d.slice(4,6)+'-'+d.slice(6,8),
+   parties:names
+  });
+ });
+}
+async function runLeadSearch(){
+ const boro=$('lBoro').value,limit=Math.min(100,parseInt($('lLimit').value)||25);
+ if(!$('lHpd').checked&&!$('lAcris').checked){$('leadMsg').textContent='Tick at least one source.';return;}
+ $('leadMsg').textContent='Searching NYC open data for '+boro+'...';
+ $('leadOut').innerHTML='';
+ const all={},notes=[];
+ if($('lHpd').checked){
+  try{
+   const hp=await findViolationLeads(boro,limit);
+   await addOwners(hp);
+   const named=hp.filter(l=>l.owner).length;
+   hp.forEach(l=>{l.signals.unshift(l.classC+' open Class C violations');all[l.key]=l;});
+   notes.push(hp.length+' buildings from HPD, owner names found for '+named+'.');
+  }catch(e){notes.push('HPD search failed ('+e.message+').');}
+ }
+ if($('lAcris').checked){
+  try{
+   const lp=await findLisPendens(boro,limit,$('lDoc').value.trim()||'LP');
+   lp.forEach(l=>{
+    const tag='Lis pendens filed '+l.recorded;
+    if(all[l.key]){all[l.key].lisPendens=true;all[l.key].signals.push(tag);all[l.key].parties=l.parties;}
+    else{l.signals=[tag];all[l.key]=l;}
+   });
+   notes.push(lp.length+' lis pendens filings in '+boro+'.');
+  }catch(e){notes.push('ACRIS search failed ('+e.message+').');}
+ }
+ leadRes=Object.values(all).map(l=>{l.score=(l.lisPendens?10:0)+l.classC;return l;}).sort((a,b)=>b.score-a.score);
+ $('leadMsg').textContent=notes.join(' ');
+ $('leadOut').innerHTML=leadRes.length?leadRes.map(leadCard).join(''):'<div class="card">No leads found. See the message above.</div>';
+}
+function leadCard(l,i){
+ return `<div class="agent ${l.lisPendens?'due':''}"><h4>${esc(l.address)} <small>score ${l.score}</small></h4>`+
+  `<div>${l.signals.map(s=>`<span class="warn">${esc(s)}</span>`).join(' &middot; ')}</div>`+
+  `<div>Owner: <b>${esc(l.owner||'not found')}</b>${l.ownerAddr?' <small>'+esc(l.ownerAddr)+'</small>':''}</div>`+
+  (l.agent?`<div>Managing agent: ${esc(l.agent)}</div>`:'')+
+  (l.parties&&l.parties.length?`<div><small>Named on the filing: ${esc(l.parties.slice(0,4).join('; '))}</small></div>`:'')+
+  `<button onclick="saveLead(${i})">Save lead</button><button class="alt" onclick="analyzeLead(${i})">Run the numbers</button></div>`;
+}
+function getLeads(){return JSON.parse(localStorage.getItem('leads')||'[]');}
+function setLeads(a){localStorage.setItem('leads',JSON.stringify(a));}
+function saveLead(i){
+ const l=leadRes[i],a=getLeads();
+ if(a.some(x=>x.key===l.key)){$('leadMsg').textContent='Already saved.';return;}
+ a.push({key:l.key,address:l.address,owner:l.owner,owner_address:l.ownerAddr,agent:l.agent,signals:l.signals.join('; '),contacted:false,followup:'',notes:''});
+ setLeads(a);renderLeads();$('leadMsg').textContent='Saved.';
+}
+function updLead(key,f,v){const a=getLeads(),x=a.find(y=>y.key===key);if(x){x[f]=v;setLeads(a);if(f==='contacted')renderLeads();}}
+function delLead(key){setLeads(getLeads().filter(x=>x.key!==key));renderLeads();}
+function exportLeads(){const a=getLeads();if(a.length)download('leads.csv',toCSV(a));}
+function analyzeLead(i){$('address').value=leadRes[i].address+', NY';tab(1);}
+function renderLeads(){
+ const a=getLeads();
+ $('savedLeads').innerHTML=a.length?a.map(l=>`<div class="agent ${l.contacted?'called':''}"><h4>${esc(l.address)}</h4>`+
+  `<div><small>${esc(l.signals)}</small></div><div>Owner: <b>${esc(l.owner||'not found')}</b> <small>${esc(l.owner_address||'')}</small></div>`+
+  `<label><input type="checkbox" ${l.contacted?'checked':''} onchange="updLead('${l.key}','contacted',this.checked)">Contacted</label>`+
+  `<label>Follow-up date<input type="date" value="${esc(l.followup)}" onchange="updLead('${l.key}','followup',this.value)"></label>`+
+  `<label>Notes<textarea rows="2" onchange="updLead('${l.key}','notes',this.value)">${esc(l.notes)}</textarea></label>`+
+  `<a href="#" onclick="delLead('${l.key}');return false"><small>remove</small></a></div>`).join(''):'<small>No saved leads yet.</small>';
+}
+renderLeads();
 
 /* Merge phone numbers from a second source into agents you already have.
    Matches on first + last name, and on brokerage when both sides have one. */
