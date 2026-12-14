@@ -3,80 +3,64 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Deal Analyzer + Agent Tracker</title>
+<title>Deal Analyzer v2</title>
 <style>
- body{font-family:system-ui,sans-serif;max-width:1100px;margin:12px auto;padding:0 12px;background:#f5f6f8;color:#222}
- .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
- .card{background:#fff;border-radius:10px;padding:14px;margin:12px 0;box-shadow:0 1px 3px #0002}
+ body{font-family:system-ui,sans-serif;max-width:1100px;margin:20px auto;padding:0 16px;background:#f5f6f8;color:#222}
+ .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
+ .card{background:#fff;border-radius:10px;padding:16px;margin:14px 0;box-shadow:0 1px 3px #0002}
  label{display:block;font-size:13px;color:#555}
- input,textarea,select{width:100%;padding:8px;margin-top:3px;box-sizing:border-box;border:1px solid #ccc;border-radius:6px;font-size:15px}
- input[type=checkbox]{width:auto;transform:scale(1.4);margin-right:8px}
- button{padding:10px 14px;border:0;border-radius:6px;background:#1a6ef0;color:#fff;cursor:pointer;margin:4px 4px 0 0;font-size:15px}
+ input,textarea{width:100%;padding:7px;margin-top:3px;box-sizing:border-box;border:1px solid #ccc;border-radius:6px}
+ button{padding:10px 16px;border:0;border-radius:6px;background:#1a6ef0;color:#fff;cursor:pointer;margin:4px 4px 0 0}
  button.alt{background:#666}
  .tabs button{background:#ddd;color:#222}.tabs button.on{background:#1a6ef0;color:#fff}
- .res{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+ .res{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
  .res div{background:#eef3ff;padding:10px;border-radius:8px}
- .res b{display:block;font-size:19px}
+ .res b{display:block;font-size:20px}
  .good{color:#0a8a3a}.bad{color:#c0262d}.warn{color:#b86e00}
  table{width:100%;border-collapse:collapse;font-size:14px}
- td,th{padding:6px;border-bottom:1px solid #ddd;text-align:left;vertical-align:top}
+ td,th{padding:6px;border-bottom:1px solid #ddd;text-align:left}
  .hide{display:none}
  small{color:#777}
- .agent{background:#fff;border-radius:10px;padding:12px;margin:10px 0;box-shadow:0 1px 3px #0002;border-left:5px solid #ccc}
- .agent.called{border-left-color:#0a8a3a;background:#f3fbf5}
- .agent.due{border-left-color:#c0262d}
- .agent h4{margin:0 0 4px}
- .agent a{color:#1a6ef0}
 </style>
 </head>
 <body>
-<h1>Deal Analyzer + Agent Tracker</h1>
+<h1>Deal Analyzer</h1>
+
+<div class="card">
+ <label>RentCast API key (stored only in this browser)<input id="apikey" type="password" placeholder="paste your key"></label>
+ <button class="alt" onclick="saveKey()">Save key</button>
+</div>
 
 <div class="tabs">
- <button id="t1" class="on" onclick="tab(1)">Deal Analyzer</button>
- <button id="t2" onclick="tab(2)">Agent Tracker</button>
- <button id="t3" onclick="tab(3)">Distress Leads</button>
+ <button id="t1" class="on" onclick="tab(1)">Single deal</button>
+ <button id="t2" onclick="tab(2)">Off-market leads</button>
 </div>
 
-<!-- ================= DEAL ANALYZER ================= -->
+<!-- ============ SINGLE DEAL ============ -->
 <div id="p1">
-<div class="card">
- <details><summary>RentCast key (needed for the address lookup)</summary>
- <label>Paste your key, no spaces. It is stored only in this browser.<input id="apikey" type="password" placeholder="paste your key"></label>
- <button class="alt" onclick="saveKey()">Save key</button>
- </details>
-</div>
-
 <div class="card"><h3>Property</h3><div class="grid">
- <label>Address (street, city, state, zip)<input id="address" placeholder="123 Main St, Brooklyn, NY 11201"></label>
- <label>Asking price ($), or leave blank for off-market<input id="listing" type="number"></label>
-</div>
-<details style="margin-top:10px"><summary>Optional details (the lookup fills these in, change any you know)</summary>
-<div class="grid">
+ <label>Address (street, city, state, zip)<input id="address"></label>
  <label>Lot / Block<input id="lotblock"></label>
+ <label>Listing / asking price ($)<input id="listing" type="number"></label>
  <label>Square footage<input id="sqft" type="number"></label>
  <label>Estimated repairs ($)<input id="repairs" type="number" value="0"></label>
+ <label>Your ARV override ($, optional)<input id="arvOverride" type="number"></label>
+ <label>Your market value ($, optional)<input id="mvOverride" type="number"></label>
  <label>Monthly rent ($)<input id="rent" type="number"></label>
- <label>Your ARV ($)<input id="arvOverride" type="number"></label>
- <label>Your market value ($)<input id="mvOverride" type="number"></label>
 </div>
-<small>The lookup uses the estimated market value as the ARV. If the house needs work, type your own ARV here.</small>
-</details>
-<button onclick="analyzeNow()">Analyze this deal</button>
-<button class="alt" onclick="lookup()">Look up address only</button>
-<button class="alt" onclick="sendToAgents()">Find agents near this address</button>
+<button onclick="lookup()">Look up address (RentCast)</button>
 <small id="lookupMsg"></small>
 </div>
 
 <div class="card hide" id="titleCard"><h3>Title and ownership check</h3><div class="res" id="titleRes"></div>
-<p><small>Public record data, not a title search. Liens and encumbrances still need a title company.</small></p></div>
+<p><small>This is public record data, not a title search. Liens and encumbrances still need a title company.</small></p></div>
 
-<div class="card"><details><summary><b>Comps</b> (the lookup fills these in, tap to edit)</summary>
- <p>One per line: <code>sale price, square feet</code></p>
- <textarea id="comps" rows="4"></textarea>
-</details></div>
+<div class="card"><h3>Comps</h3>
+ <p>One per line: <code>sale price, square feet</code>. The lookup fills these in, or paste your own.</p>
+ <textarea id="comps" rows="5"></textarea>
+</div>
 
-<div class="card"><details><summary><b>Assumptions</b> (the defaults are fine, tap to change)</summary><div class="grid">
+<div class="card"><h3>Assumptions</h3><div class="grid">
  <label>Holding months<input id="holdMonths" type="number" value="6"></label>
  <label>Holding cost per month ($)<input id="holdCost" type="number" value="1000"></label>
  <label>Selling costs (% of ARV)<input id="sellPct" type="number" value="8"></label>
@@ -88,96 +72,175 @@
  <label>Vacancy (%)<input id="vac" type="number" value="5"></label>
  <label>Maintenance (% of rent)<input id="maint" type="number" value="8"></label>
  <label>Appreciation per year (%)<input id="appr" type="number" value="3"></label>
-</div></details></div>
+</div></div>
 
 <button onclick="runSingle()">Run the numbers</button>
 <button class="alt" onclick="saveDeal()">Save deal</button>
-<button class="alt" onclick="exportDeals()">Export deals (CSV)</button>
+<button class="alt" onclick="exportCSV()">Export saved deals (CSV)</button>
 
 <div class="card hide" id="output"><h3>Results</h3><div class="res" id="res"></div><h2 id="verdict"></h2></div>
-<div class="card"><h3>Saved deals</h3><div style="overflow-x:auto"><table id="saved"></table></div></div>
+<div class="card"><h3>Saved deals</h3><table id="saved"></table></div>
 </div>
 
-<!-- ================= AGENT TRACKER ================= -->
+<!-- ============ OFF-MARKET ============ -->
 <div id="p2" class="hide">
 <div class="card">
- <h3>Location</h3>
- <div class="grid">
-  <label>Area to find agents in<input id="loc" value="New York"></label>
-  <label>Search the list<input id="q" placeholder="name or brokerage" oninput="renderAgents()"></label>
-  <label>Show<select id="filter" onchange="renderAgents()">
-   <option value="all">All agents</option>
-   <option value="todo">Not called yet</option>
-   <option value="called">Called</option>
-   <option value="due">Follow-up due</option>
-  </select></label>
- </div>
- <label>How many to fetch<input id="howMany" type="number" value="50" min="1" max="500"></label>
- <label>Apify token (stored only in this browser)<input id="apifyKey" type="password" placeholder="paste your Apify token" onchange="saveApify()"></label>
- <button onclick="liveLookup()">Fetch agents for this area</button>
- <button class="alt" onclick="apifyFetch()">Fetch with phone numbers (Apify)</button>
- <small id="agentMsg">Fetch pulls active New York State licensed agents. Phone numbers are not in that data, so add them as you find them.</small>
- <p id="stats"></p>
-</div>
-
-<div class="card">
- <h3>Import or add agents</h3>
- <p><small>CSV columns: name, brokerage, phone, email, website, area. Only name is required. Duplicates are skipped.</small></p>
- <input type="file" id="agentFile" accept=".csv">
- <button class="alt" onclick="exportAgents()">Export agents (CSV)</button>
- <label>Import phone numbers (CSV with name, brokerage, phone, email, website)<input type="file" id="phoneFile" accept=".csv" onchange="if(this.files[0])importPhones(this.files[0]);this.value=''"></label>
- <button class="alt" onclick="clearAgents()">Clear all agents</button>
- <h4>Add one agent</h4>
- <div class="grid">
-  <label>Name<input id="aName"></label>
-  <label>Brokerage<input id="aBroker"></label>
-  <label>Phone<input id="aPhone" type="tel"></label>
-  <label>Email<input id="aEmail" type="email"></label>
-  <label>Website<input id="aSite"></label>
- </div>
- <button onclick="addAgent()">Add agent</button>
-</div>
-
-<div id="agentList"></div>
-</div>
-
-<!-- ================= DISTRESS LEADS ================= -->
-<div id="p3" class="hide">
-<div class="card">
- <h3>Distress leads (NYC open data)</h3>
- <p><small>Finds buildings showing signs of trouble and who owns them. New York City only for now. Free data, no keys needed.</small></p>
- <div class="grid">
-  <label>Borough<select id="lBoro"><option>BROOKLYN</option><option>BRONX</option><option>QUEENS</option><option>MANHATTAN</option><option>STATEN ISLAND</option></select></label>
-  <label>How many leads<input id="lLimit" type="number" value="25" min="5" max="100"></label>
-  <label>ACRIS document type code<input id="lDoc" value="LP"></label>
- </div>
- <label style="margin-top:8px"><input type="checkbox" id="lHpd" checked>Buildings with open Class C (immediately hazardous) HPD violations, with owner contacts</label>
- <label><input type="checkbox" id="lAcris" checked>Recent lis pendens filings from ACRIS (pre-foreclosure)</label>
- <button onclick="runLeadSearch()">Find leads</button>
- <button class="alt" onclick="exportLeads()">Export saved leads (CSV)</button>
+ <h3>Off-market leads</h3>
+ <p>Upload a CSV with these column headers: <code>address, asking, sqft, repairs, arv, rent</code>. Only <code>address</code> and <code>asking</code> are required. Leave <code>arv</code> blank to have it looked up, or to estimate from the comps box.</p>
+ <input type="file" id="leadFile" accept=".csv">
+ <label><input type="checkbox" id="useLookup"> Look up missing ARV and rent with RentCast (uses one to two API calls per lead)</label>
+ <button onclick="runLeads()">Run all leads</button>
+ <button class="alt" onclick="exportLeads()">Export ranked results (CSV)</button>
  <p><small id="leadMsg"></small></p>
 </div>
-<div id="leadOut"></div>
-<div class="card"><h3>Saved leads</h3><div id="savedLeads"></div></div>
+<div class="card"><table id="leadTable"></table></div>
 </div>
 
 <script>
 const $=id=>document.getElementById(id);
 const n=id=>parseFloat($(id).value)||0;
 const money=x=>'$'+Math.round(x).toLocaleString();
-const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-let last=null;
+let last=null, leadRows=[], leadResults=[];
 
+/* ---------- settings and tabs ---------- */
+$('apikey').value=localStorage.getItem('rcKey')||'';
+function saveKey(){localStorage.setItem('rcKey',$('apikey').value.trim());alert('Key saved in this browser.');}
 function tab(i){
- [1,2,3].forEach(k=>{$('p'+k).classList.toggle('hide',i!==k);$('t'+k).classList.toggle('on',i===k);});
- if(i===2)renderAgents();
+ $('p1').classList.toggle('hide',i!==1);$('p2').classList.toggle('hide',i!==2);
+ $('t1').classList.toggle('on',i===1);$('t2').classList.toggle('on',i===2);
+}
+
+/* ---------- RentCast calls ---------- */
+async function rc(path,params){
+ const key=localStorage.getItem('rcKey');
+ if(!key)throw new Error('Add your RentCast API key first.');
+ const url='https://api.rentcast.io/v1/'+path+'?'+new URLSearchParams(params);
+ const r=await fetch(url,{headers:{'X-Api-Key':key,'accept':'application/json'}});
+ if(!r.ok)throw new Error('RentCast error '+r.status);
+ return r.json();
+}
+
+async function lookup(){
+ const addr=$('address').value.trim();
+ if(!addr){$('lookupMsg').textContent='Enter an address first.';return;}
+ $('lookupMsg').textContent='Looking up...';
+ try{
+  const [val,rentEst,rec]=await Promise.all([
+   rc('avm/value',{address:addr}),
+   rc('avm/rent/long-term',{address:addr}),
+   rc('properties',{address:addr})
+  ]);
+  if(val.price)$('mvOverride').value=Math.round(val.price);
+  if(val.price)$('arvOverride').value=Math.round(val.price);
+  if(rentEst.rent)$('rent').value=Math.round(rentEst.rent);
+  const comps=(val.comparables||[]).filter(c=>c.price&&c.squareFootage);
+  if(comps.length)$('comps').value=comps.map(c=>c.price+', '+c.squareFootage).join('\n');
+  const p=Array.isArray(rec)?rec[0]:rec;
+  if(p){
+   if(p.squareFootage)$('sqft').value=p.squareFootage;
+   showTitle(p);
+  }
+  $('lookupMsg').textContent='Done. Review the filled numbers, then run the analysis.';
+ }catch(e){$('lookupMsg').textContent=e.message;}
+}
+
+function showTitle(p){
+ const owner=(p.owner&&p.owner.names&&p.owner.names.join(', '))||'Not on record';
+ const mail=p.owner&&p.owner.mailingAddress&&p.owner.mailingAddress.formattedAddress||'';
+ const ownerOccupied=p.ownerOccupied;
+ const lastSale=p.lastSaleDate?p.lastSaleDate.slice(0,10):'Unknown';
+ const lastPrice=p.lastSalePrice?money(p.lastSalePrice):'Unknown';
+ let years=null;
+ if(p.lastSaleDate)years=((Date.now()-new Date(p.lastSaleDate))/31557600000);
+ const flags=[];
+ if(ownerOccupied===false)flags.push('Absentee owner');
+ if(years&&years>10)flags.push('Owned over 10 years');
+ if(p.owner&&p.owner.type==='Organization')flags.push('Owned by an entity');
+ const tax=p.taxAssessments?Object.values(p.taxAssessments).pop():null;
+ $('titleCard').classList.remove('hide');
+ $('titleRes').innerHTML=
+ `<div>Owner<b>${owner}</b></div>`+
+ `<div>Mailing address<b>${mail||'Not on record'}</b></div>`+
+ `<div>Last sale<b>${lastSale}</b>${lastPrice}</div>`+
+ `<div>Latest tax assessment<b>${tax?money(tax.value):'Unknown'}</b></div>`+
+ `<div>Signals<b class="warn">${flags.length?flags.join(', '):'None found'}</b></div>`;
+}
+
+/* ---------- the math (shared) ---------- */
+function compsPPSF(text){
+ const rows=text.split('\n').map(l=>l.split(',').map(parseFloat)).filter(r=>r.length>=2&&r[0]>0&&r[1]>0);
+ if(!rows.length)return 0;
+ return rows.reduce((s,r)=>s+r[0]/r[1],0)/rows.length;
+}
+
+function analyze(d,a){
+ // d: listing, sqft, repairs, arv, mv, rent, compsText   a: assumptions
+ const ppsf=compsPPSF(d.compsText||'');
+ const arv=d.arv||ppsf*d.sqft;
+ const mv=d.mv||arv;
+ const maxOffer=arv*0.7-d.repairs;
+ const sell=arv*a.sellPct/100;
+ const hold=a.holdMonths*a.holdCost;
+ const flipProfit=arv-d.listing-d.repairs-hold-sell;
+ const down=d.listing*a.down/100;
+ const loan=d.listing-down;
+ const r=a.rate/100/12,N=a.term*12;
+ const pmt=r?loan*r/(1-Math.pow(1+r,-N)):loan/N;
+ const eff=d.rent*(1-a.vac/100);
+ const monthly=eff-d.rent*a.maint/100-a.tax/12-a.ins/12-pmt;
+ const annual=monthly*12;
+ const invested=down+d.repairs;
+ const coc=invested?annual/invested*100:0;
+ let bal=loan;for(let i=0;i<60;i++){bal=bal*(1+r)-pmt;}
+ const futureValue=arv*Math.pow(1+a.appr/100,5);
+ const equityGain=(futureValue-bal)-(arv-loan);
+ const rent5=annual*5+equityGain-futureValue*a.sellPct/100;
+ const vsMarket=mv?((d.listing-mv)/mv*100):0;
+ let verdict;
+ if(flipProfit<=0&&rent5<=0)verdict='Pass';
+ else verdict=rent5>flipProfit?'Rent':'Sell';
+ return {arv,mv,maxOffer,flipProfit,monthly,coc,rent5,vsMarket,passes70:d.listing<=maxOffer,verdict};
+}
+
+function assumptions(){
+ return {holdMonths:n('holdMonths'),holdCost:n('holdCost'),sellPct:n('sellPct'),down:n('down'),rate:n('rate'),term:n('term'),tax:n('tax'),ins:n('ins'),vac:n('vac'),maint:n('maint'),appr:n('appr')};
+}
+
+/* ---------- single deal ---------- */
+function runSingle(){
+ const d={listing:n('listing'),sqft:n('sqft'),repairs:n('repairs'),arv:n('arvOverride'),mv:n('mvOverride'),rent:n('rent'),compsText:$('comps').value};
+ const x=analyze(d,assumptions());
+ last={address:$('address').value,lotblock:$('lotblock').value,listing:d.listing,arv:x.arv,mv:x.mv,maxOffer:x.maxOffer,flipProfit:x.flipProfit,monthly:x.monthly,coc:x.coc,rent5:x.rent5};
+ $('output').classList.remove('hide');
+ $('res').innerHTML=
+ `<div>ARV<b>${money(x.arv)}</b></div>`+
+ `<div>Market value<b>${money(x.mv)}</b></div>`+
+ `<div>Listing vs market<b class="${x.vsMarket<=0?'good':'bad'}">${x.vsMarket.toFixed(1)}%</b></div>`+
+ `<div>Max offer (70% rule)<b>${money(x.maxOffer)}</b></div>`+
+ `<div>Passes 70% rule?<b class="${x.passes70?'good':'bad'}">${x.passes70?'Yes':'No'}</b></div>`+
+ `<div>Flip profit<b class="${x.flipProfit>0?'good':'bad'}">${money(x.flipProfit)}</b></div>`+
+ `<div>Rental cash flow / month<b class="${x.monthly>0?'good':'bad'}">${money(x.monthly)}</b></div>`+
+ `<div>Cash-on-cash return<b>${x.coc.toFixed(1)}%</b></div>`+
+ `<div>5-year rental total<b>${money(x.rent5)}</b></div>`;
+ const msg={Pass:'Verdict: pass on this deal.',Rent:'Verdict: renting looks better than selling.',Sell:'Verdict: flipping and selling looks better than renting.'}[x.verdict];
+ $('verdict').innerHTML=`<span class="${x.verdict==='Pass'?'bad':'good'}">${msg}</span>`;
+}
+function getDeals(){return JSON.parse(localStorage.getItem('deals')||'[]');}
+function saveDeal(){runSingle();const d=getDeals();d.push(last);localStorage.setItem('deals',JSON.stringify(d));render();}
+function del(i){const d=getDeals();d.splice(i,1);localStorage.setItem('deals',JSON.stringify(d));render();}
+function render(){
+ const d=getDeals();
+ $('saved').innerHTML='<tr><th>Address</th><th>Lot/Block</th><th>Listing</th><th>ARV</th><th>Flip profit</th><th>Cash flow/mo</th><th></th></tr>'+
+ d.map((x,i)=>`<tr><td>${x.address}</td><td>${x.lotblock}</td><td>${money(x.listing)}</td><td>${money(x.arv)}</td><td>${money(x.flipProfit)}</td><td>${money(x.monthly)}</td><td><a href="#" onclick="del(${i});return false">remove</a></td></tr>`).join('');
+}
+function exportCSV(){
+ const d=getDeals();if(!d.length)return;
+ const keys=Object.keys(d[0]);
+ download('deals.csv',[keys.join(',')].concat(d.map(x=>keys.map(k=>JSON.stringify(x[k]??'')).join(','))).join('\n'));
 }
 function download(name,text){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'text/csv'}));a.download=name;a.click();}
-function toCSV(rows){
- if(!rows.length)return '';
- const keys=Object.keys(rows[0]);
- return [keys.join(',')].concat(rows.map(x=>keys.map(k=>JSON.stringify(x[k]??'')).join(','))).join('\n');
-}
+
+/* ---------- off-market leads ---------- */
 function parseCSV(text){
  const rows=[];let cur=[],f='',q=false;
  for(let i=0;i<text.length;i++){
@@ -191,480 +254,48 @@ function parseCSV(text){
  if(f||cur.length){cur.push(f);rows.push(cur);}
  return rows;
 }
-
-/* ================= DEAL ANALYZER ================= */
-$('apikey').value=localStorage.getItem('rcKey')||'';
-function saveKey(){localStorage.setItem('rcKey',$('apikey').value.trim());alert('Key saved in this browser.');}
-
-async function rc(path,params){
- const key=localStorage.getItem('rcKey');
- if(!key)throw new Error('Add your RentCast API key first.');
- const r=await fetch('https://api.rentcast.io/v1/'+path+'?'+new URLSearchParams(params),{headers:{'X-Api-Key':key,'accept':'application/json'}});
- if(r.status===401)throw new Error('RentCast rejected the key (401). Open the RentCast key section, paste the key again with no spaces, and tap Save key.');
- if(r.status===429)throw new Error('You have used up your RentCast lookups for this month (429).');
- if(!r.ok)throw new Error('RentCast error '+r.status);
- return r.json();
-}
-async function lookup(){
- const addr=$('address').value.trim();
- if(!addr){$('lookupMsg').textContent='Enter an address first.';return;}
- $('lookupMsg').textContent='Looking up...';
- try{
-  const [val,rentEst,rec]=await Promise.all([rc('avm/value',{address:addr}),rc('avm/rent/long-term',{address:addr}),rc('properties',{address:addr})]);
-  if(val.price){$('mvOverride').value=Math.round(val.price);if(!$('arvOverride').value)$('arvOverride').value=Math.round(val.price);}
-  if(rentEst.rent)$('rent').value=Math.round(rentEst.rent);
-  const comps=(val.comparables||[]).filter(c=>c.price&&c.squareFootage);
-  if(comps.length)$('comps').value=comps.map(c=>c.price+', '+c.squareFootage).join('\n');
-  const p=Array.isArray(rec)?rec[0]:rec;
-  if(p){if(p.squareFootage)$('sqft').value=p.squareFootage;showTitle(p);}
-  $('lookupMsg').textContent='Done. Review the filled numbers, then run the analysis.';
- }catch(e){$('lookupMsg').textContent=e.message;}
-}
-function showTitle(p){
- const owner=(p.owner&&p.owner.names&&p.owner.names.join(', '))||'Not on record';
- const mail=(p.owner&&p.owner.mailingAddress&&p.owner.mailingAddress.formattedAddress)||'';
- const lastSale=p.lastSaleDate?p.lastSaleDate.slice(0,10):'Unknown';
- const lastPrice=p.lastSalePrice?money(p.lastSalePrice):'Unknown';
- const years=p.lastSaleDate?((Date.now()-new Date(p.lastSaleDate))/31557600000):null;
- const flags=[];
- if(p.ownerOccupied===false)flags.push('Absentee owner');
- if(years&&years>10)flags.push('Owned over 10 years');
- if(p.owner&&p.owner.type==='Organization')flags.push('Owned by an entity');
- const tax=p.taxAssessments?Object.values(p.taxAssessments).pop():null;
- $('titleCard').classList.remove('hide');
- $('titleRes').innerHTML=
- `<div>Owner<b>${esc(owner)}</b></div><div>Mailing address<b>${esc(mail||'Not on record')}</b></div>`+
- `<div>Last sale<b>${lastSale}</b>${lastPrice}</div><div>Latest tax assessment<b>${tax?money(tax.value):'Unknown'}</b></div>`+
- `<div>Signals<b class="warn">${flags.length?flags.join(', '):'None found'}</b></div>`;
-}
-function compsPPSF(text){
- const rows=text.split('\n').map(l=>l.split(',').map(parseFloat)).filter(r=>r.length>=2&&r[0]>0&&r[1]>0);
- return rows.length?rows.reduce((s,r)=>s+r[0]/r[1],0)/rows.length:0;
-}
-function analyze(d,a){
- const ppsf=compsPPSF(d.compsText||'');
- const arv=d.arv||ppsf*d.sqft, mv=d.mv||arv;
- const maxOffer=arv*0.7-d.repairs;
- const flipProfit=arv-d.listing-d.repairs-a.holdMonths*a.holdCost-arv*a.sellPct/100;
- const down=d.listing*a.down/100, loan=d.listing-down;
- const r=a.rate/100/12,N=a.term*12;
- const pmt=r?loan*r/(1-Math.pow(1+r,-N)):loan/N;
- const monthly=d.rent*(1-a.vac/100)-d.rent*a.maint/100-a.tax/12-a.ins/12-pmt;
- const annual=monthly*12, invested=down+d.repairs;
- const coc=invested?annual/invested*100:0;
- let bal=loan;for(let i=0;i<60;i++){bal=bal*(1+r)-pmt;}
- const fv=arv*Math.pow(1+a.appr/100,5);
- const rent5=annual*5+((fv-bal)-(arv-loan))-fv*a.sellPct/100;
- const vsMarket=mv?((d.listing-mv)/mv*100):0;
- const verdict=(flipProfit<=0&&rent5<=0)?'Pass':(rent5>flipProfit?'Rent':'Sell');
- return {arv,mv,maxOffer,flipProfit,monthly,coc,rent5,vsMarket,passes70:d.listing<=maxOffer,verdict};
-}
-function assumptions(){
- return {holdMonths:n('holdMonths'),holdCost:n('holdCost'),sellPct:n('sellPct'),down:n('down'),rate:n('rate'),term:n('term'),tax:n('tax'),ins:n('ins'),vac:n('vac'),maint:n('maint'),appr:n('appr')};
-}
-function runSingle(){
- const d={listing:n('listing'),sqft:n('sqft'),repairs:n('repairs'),arv:n('arvOverride'),mv:n('mvOverride'),rent:n('rent'),compsText:$('comps').value};
- const x=analyze(d,assumptions());
- last={address:$('address').value,lotblock:$('lotblock').value,listing:d.listing,arv:x.arv,mv:x.mv,maxOffer:x.maxOffer,flipProfit:x.flipProfit,monthly:x.monthly,coc:x.coc,rent5:x.rent5,verdict:x.verdict};
- $('output').classList.remove('hide');
- $('res').innerHTML=
- `<div>ARV<b>${money(x.arv)}</b></div><div>Market value<b>${money(x.mv)}</b></div>`+
- `<div>Listing vs market<b class="${x.vsMarket<=0?'good':'bad'}">${x.vsMarket.toFixed(1)}%</b></div>`+
- `<div>Max offer (70% rule)<b>${money(x.maxOffer)}</b></div>`+
- `<div>Passes 70% rule?<b class="${x.passes70?'good':'bad'}">${x.passes70?'Yes':'No'}</b></div>`+
- `<div>Flip profit<b class="${x.flipProfit>0?'good':'bad'}">${money(x.flipProfit)}</b></div>`+
- `<div>Cash flow / month<b class="${x.monthly>0?'good':'bad'}">${money(x.monthly)}</b></div>`+
- `<div>Cash-on-cash<b>${x.coc.toFixed(1)}%</b></div><div>5-year rental total<b>${money(x.rent5)}</b></div>`;
- const msg={Pass:'Verdict: pass on this deal.',Rent:'Verdict: renting looks better than selling.',Sell:'Verdict: flipping and selling looks better than renting.'}[x.verdict];
- $('verdict').innerHTML=`<span class="${x.verdict==='Pass'?'bad':'good'}">${msg}</span>`;
-}
-function getDeals(){return JSON.parse(localStorage.getItem('deals')||'[]');}
-function saveDeal(){if(!last)runSingle();const d=getDeals();d.push(last);localStorage.setItem('deals',JSON.stringify(d));renderDeals();}
-function delDeal(i){const d=getDeals();d.splice(i,1);localStorage.setItem('deals',JSON.stringify(d));renderDeals();}
-function renderDeals(){
- $('saved').innerHTML='<tr><th>Address</th><th>Listing</th><th>ARV</th><th>Flip profit</th><th>Cash flow/mo</th><th>Verdict</th><th></th></tr>'+
- getDeals().map((x,i)=>`<tr><td>${esc(x.address)}</td><td>${money(x.listing)}</td><td>${money(x.arv)}</td><td>${money(x.flipProfit)}</td><td>${money(x.monthly)}</td><td>${esc(x.verdict||'')}</td><td><a href="#" onclick="delDeal(${i});return false">remove</a></td></tr>`).join('');
-}
-function exportDeals(){const d=getDeals();if(d.length)download('deals.csv',toCSV(d));}
-
-/* ================= AGENT TRACKER ================= */
-function getAgents(){return JSON.parse(localStorage.getItem('agents')||'[]');}
-function setAgents(a){localStorage.setItem('agents',JSON.stringify(a));}
-function today(){return new Date().toISOString().slice(0,10);}
-function keyOf(a){return ((a.phone||'').replace(/\D/g,'')||(a.name+'|'+a.brokerage)).toLowerCase();}
-
-function newAgent(o){
- return {id:Date.now()+Math.random(),name:o.name||'',brokerage:o.brokerage||'',phone:o.phone||'',email:o.email||'',website:o.website||'',area:o.area||$('loc').value,called:false,calledDate:'',followup:'',status:'New',notes:''};
-}
-function addMany(list){
- const cur=getAgents(),seen=new Set(cur.map(keyOf));let added=0;
- list.forEach(o=>{if(!o.name)return;const a=newAgent(o);if(seen.has(keyOf(a)))return;seen.add(keyOf(a));cur.push(a);added++;});
- setAgents(cur);renderAgents();return added;
-}
-function addAgent(){
- const added=addMany([{name:$('aName').value.trim(),brokerage:$('aBroker').value.trim(),phone:$('aPhone').value.trim(),email:$('aEmail').value.trim(),website:$('aSite').value.trim()}]);
- $('agentMsg').textContent=added?'Agent added.':'Skipped: needs a name, or it is a duplicate.';
- ['aName','aBroker','aPhone','aEmail','aSite'].forEach(i=>$(i).value='');
-}
-$('agentFile').addEventListener('change',e=>{
+$('leadFile').addEventListener('change',e=>{
  const f=e.target.files[0];if(!f)return;
  const rd=new FileReader();
  rd.onload=()=>{
   const rows=parseCSV(rd.result.trim());
   const keys=rows[0].map(k=>k.trim().toLowerCase());
-  const list=rows.slice(1).filter(r=>r.some(x=>x.trim())).map(r=>{const o={};keys.forEach((k,i)=>o[k]=(r[i]||'').trim());return o;});
-  const added=addMany(list);
-  $('agentMsg').textContent=added+' agents imported, '+(list.length-added)+' skipped as duplicates or blank.';
-  e.target.value='';
+  leadRows=rows.slice(1).filter(r=>r.some(x=>x.trim())).map(r=>{const o={};keys.forEach((k,i)=>o[k]=(r[i]||'').trim());return o;});
+  $('leadMsg').textContent=leadRows.length+' leads loaded. Click Run all leads.';
  };
  rd.readAsText(f);
 });
-function upd(id,field,val){
- const a=getAgents(),x=a.find(y=>y.id===id);if(!x)return;
- x[field]=val;
- if(field==='called'){x.calledDate=val?today():'';if(val&&x.status==='New')x.status='Called';}
- setAgents(a);renderAgents();
-}
-function updQuiet(id,field,val){const a=getAgents(),x=a.find(y=>y.id===id);if(x){x[field]=val;setAgents(a);}}
-function delAgent(id){if(!confirm('Remove this agent?'))return;setAgents(getAgents().filter(x=>x.id!==id));renderAgents();}
-function clearAgents(){if(confirm('Remove ALL agents? Export first if you want a backup.')){setAgents([]);renderAgents();}}
-function exportAgents(){const a=getAgents();if(a.length)download('agents.csv',toCSV(a));}
 
-function renderAgents(){
- const all=getAgents(),q=$('q').value.toLowerCase(),f=$('filter').value,t=today();
- const called=all.filter(a=>a.called).length,due=all.filter(a=>a.followup&&a.followup<=t).length;
- $('stats').innerHTML=`<b>${all.length}</b> agents, <b>${called}</b> called, <b class="${due?'bad':''}">${due}</b> follow-ups due`;
- let list=all.filter(a=>!q||(a.name+' '+a.brokerage).toLowerCase().includes(q));
- if(f==='todo')list=list.filter(a=>!a.called);
- if(f==='called')list=list.filter(a=>a.called);
- if(f==='due')list=list.filter(a=>a.followup&&a.followup<=t);
- $('agentList').innerHTML=list.length?list.map(a=>{
-  const isDue=a.followup&&a.followup<=t;
-  const phone=a.phone?`<a href="tel:${esc(a.phone.replace(/[^+\d]/g,''))}">${esc(a.phone)}</a>`:'<small>no phone</small>';
-  const email=a.email?` &middot; <a href="mailto:${esc(a.email)}">${esc(a.email)}</a>`:'';
-  const site=a.website?` &middot; <a href="${esc(a.website.startsWith('http')?a.website:'https://'+a.website)}" target="_blank">website</a>`:'';
-  return `<div class="agent ${a.called?'called':''} ${isDue?'due':''}">`+
-   `<h4>${esc(a.name)} <small>${esc(a.brokerage)}${a.area?' &middot; '+esc(a.area):''}</small></h4>`+
-   `<div>${phone}${email}${site}</div>`+
-   `<label style="margin-top:8px"><input type="checkbox" ${a.called?'checked':''} onchange="upd(${a.id},'called',this.checked)">Called${a.calledDate?' on '+a.calledDate:''}</label>`+
-   `<div class="grid">`+
-    `<label>Status<select onchange="upd(${a.id},'status',this.value)">${['New','Called','No answer','Left voicemail','Interested','Not interested','Follow up'].map(s=>`<option ${a.status===s?'selected':''}>${s}</option>`).join('')}</select></label>`+
-    `<label>Follow-up date<input type="date" value="${a.followup}" onchange="upd(${a.id},'followup',this.value)"></label>`+
-   `</div>`+
-   `<label>Notes (what they said)<textarea rows="2" onchange="updQuiet(${a.id},'notes',this.value)">${esc(a.notes)}</textarea></label>`+
-   `<a href="#" onclick="delAgent(${a.id});return false"><small>remove</small></a></div>`;
- }).join(''):'<div class="card">No agents to show. Import a CSV or add one above.</div>';
-}
-
-/* One button: look the address up if needed, then run the numbers. */
-async function analyzeNow(){
- const needs=!n('arvOverride')||!n('rent');
- let pre='';
- if($('address').value.trim()&&needs){
-  if(localStorage.getItem('rcKey'))await lookup();
-  else pre='No RentCast key saved, so the address could not be looked up. ';
- }
- if(!n('arvOverride')&&!(n('sqft')&&compsPPSF($('comps').value))){
-  $('lookupMsg').textContent=pre+$('lookupMsg').textContent+' I still need an ARV. Open Optional details and type one, or save your RentCast key so the lookup can find it.';
-  return;
- }
- if(!n('listing')){
-  const arv=n('arvOverride')||(compsPPSF($('comps').value)*n('sqft'));
-  const maxOffer=Math.round(arv*0.7-n('repairs'));
-  if(maxOffer<=0){$('lookupMsg').textContent+=' At this value and repair cost the 70% rule leaves nothing to offer.';return;}
-  $('listing').value=maxOffer;
-  $('lookupMsg').textContent+=' No asking price entered, so I used the 70% rule max offer ('+money(maxOffer)+') as the purchase price.';
- }
- runSingle();
-}
-
-/* ================= DISTRESS LEADS (NYC open data, free) ================= */
-const NYC='https://data.cityofnewyork.us/resource/';
-const BORO={'MANHATTAN':'1','BRONX':'2','BROOKLYN':'3','QUEENS':'4','STATEN ISLAND':'5'};
-let leadRes=[];
-
-async function soda(id,params){
- const r=await fetch(NYC+id+'.json?'+new URLSearchParams(params));
- if(!r.ok){let t='';try{t=(await r.text()).slice(0,200);}catch(_){}throw new Error('NYC data error '+r.status+(t?' - '+t:''));}
- return r.json();
-}
-/* Looks up many ids at once. Tries one way of writing the ids, and the other way if the server rejects it. */
-async function inQuery(id,field,ids,extra,quoted){
- const list=[...new Set(ids.filter(Boolean))];
- let out=[];
- for(let i=0;i<list.length;i+=100){
-  const chunk=list.slice(i,i+100);
-  const run=async q=>{
-   const vals=chunk.map(v=>q?`'${v}'`:v).join(',');
-   return soda(id,{...extra,$where:`${field} in(${vals})`,$limit:5000});
-  };
-  try{out=out.concat(await run(quoted));}catch(e){out=out.concat(await run(!quoted));}
- }
- return out;
-}
-function baseLead(o){return Object.assign({address:'',regId:'',classC:0,lisPendens:false,owner:'',ownerAddr:'',agent:'',parties:[],signals:[],recorded:''},o);}
-
-/* HPD: buildings with the most open Class C violations */
-async function findViolationLeads(boro,limit){
- /* The borough column is written differently in different copies of this dataset, so try each way until one works. */
- const attempts=[`boroid='${BORO[boro]}'`,`boroid=${BORO[boro]}`,`upper(boro)='${boro}'`,`upper(borough)='${boro}'`];
- let rows=null,firstErr=null;
- for(const f of attempts){
-  try{
-   rows=await soda('wvxf-dwi5',{
-    $select:'registrationid,block,lot,housenumber,streetname,count(*) as open_c',
-    $where:`${f} AND class='C' AND violationstatus='Open'`,
-    $group:'registrationid,block,lot,housenumber,streetname',
-    $order:'open_c DESC',
-    $limit:limit
-   });
-   break;
-  }catch(e){firstErr=firstErr||e;}
- }
- if(!rows)throw firstErr;
- return rows.map(o=>baseLead({
-  key:BORO[boro]+'-'+parseInt(o.block||0)+'-'+parseInt(o.lot||0),
-  address:[o.housenumber,o.streetname].filter(Boolean).join(' ')+', '+boro,
-  regId:o.registrationid||'',
-  classC:parseInt(o.open_c)||0
- }));
-}
-/* HPD registration contacts: who owns and manages each building */
-async function addOwners(leads){
- const rows=await inQuery('feu5-w2e2','registrationid',leads.map(l=>l.regId),{},false);
- const by={};rows.forEach(r=>{(by[r.registrationid]=by[r.registrationid]||[]).push(r);});
- const nm=r=>r.corporationname||[r.firstname,r.lastname].filter(Boolean).join(' ');
- const ad=r=>[[r.businesshousenumber,r.businessstreetname].filter(Boolean).join(' '),r.businesscity,r.businessstate,r.businesszip].filter(Boolean).join(', ');
- leads.forEach(l=>{
-  const cs=by[l.regId]||[];
-  const pick=t=>cs.find(c=>c.type===t&&nm(c));
-  const o=['CorporateOwner','IndividualOwner','HeadOfficer','Officer'].map(pick).find(Boolean);
-  const a=pick('Agent');
-  if(o){l.owner=nm(o);l.ownerAddr=ad(o);}
-  if(a)l.agent=nm(a);
-  if(!l.regId)l.signals.push('No HPD registration on file');
- });
-}
-/* ACRIS: recent lis pendens filings (the first public step of a foreclosure) */
-async function findLisPendens(boro,limit,docType){
- const masters=await soda('bnx9-e6tj',{$where:`doc_type='${docType}'`,$order:'document_id DESC',$limit:400});
- if(!masters.length)throw new Error('no filings found for document type '+docType+', check the code');
- const legals=await inQuery('8h5j-fqxa','document_id',masters.map(m=>m.document_id),{},true);
- const lg={};
- legals.forEach(l=>{if(String(l.borough)===BORO[boro]&&!lg[l.document_id])lg[l.document_id]=l;});
- const hit=masters.filter(m=>lg[m.document_id]).slice(0,limit);
- const parties=await inQuery('636b-3b5g','document_id',hit.map(m=>m.document_id),{},true);
- return hit.map(m=>{
-  const l=lg[m.document_id],d=String(m.document_id);
-  const names=[...new Set(parties.filter(p=>p.document_id===m.document_id).map(p=>p.name).filter(Boolean))];
-  return baseLead({
-   key:BORO[boro]+'-'+parseInt(l.block||0)+'-'+parseInt(l.lot||0),
-   address:[l.street_number,l.street_name].filter(Boolean).join(' ')+', '+boro,
-   lisPendens:true,
-   recorded:d.slice(0,4)+'-'+d.slice(4,6)+'-'+d.slice(6,8),
-   parties:names
-  });
- });
-}
-async function runLeadSearch(){
- const boro=$('lBoro').value,limit=Math.min(100,parseInt($('lLimit').value)||25);
- if(!$('lHpd').checked&&!$('lAcris').checked){$('leadMsg').textContent='Tick at least one source.';return;}
- $('leadMsg').textContent='Searching NYC open data for '+boro+'...';
- $('leadOut').innerHTML='';
- const all={},notes=[];
- if($('lHpd').checked){
-  try{
-   const hp=await findViolationLeads(boro,limit);
-   await addOwners(hp);
-   const named=hp.filter(l=>l.owner).length;
-   hp.forEach(l=>{l.signals.unshift(l.classC+' open Class C violations');all[l.key]=l;});
-   notes.push(hp.length+' buildings from HPD, owner names found for '+named+'.');
-  }catch(e){notes.push('HPD search failed ('+e.message+').');}
- }
- if($('lAcris').checked){
-  try{
-   const lp=await findLisPendens(boro,limit,$('lDoc').value.trim()||'LP');
-   lp.forEach(l=>{
-    const tag='Lis pendens filed '+l.recorded;
-    if(all[l.key]){all[l.key].lisPendens=true;all[l.key].signals.push(tag);all[l.key].parties=l.parties;}
-    else{l.signals=[tag];all[l.key]=l;}
-   });
-   notes.push(lp.length+' lis pendens filings in '+boro+'.');
-  }catch(e){notes.push('ACRIS search failed ('+e.message+').');}
- }
- leadRes=Object.values(all).map(l=>{l.score=(l.lisPendens?10:0)+l.classC;return l;}).sort((a,b)=>b.score-a.score);
- $('leadMsg').textContent=notes.join(' ');
- $('leadOut').innerHTML=leadRes.length?leadRes.map(leadCard).join(''):'<div class="card">No leads found. See the message above.</div>';
-}
-function leadCard(l,i){
- return `<div class="agent ${l.lisPendens?'due':''}"><h4>${esc(l.address)} <small>score ${l.score}</small></h4>`+
-  `<div>${l.signals.map(s=>`<span class="warn">${esc(s)}</span>`).join(' &middot; ')}</div>`+
-  `<div>Owner: <b>${esc(l.owner||'not found')}</b>${l.ownerAddr?' <small>'+esc(l.ownerAddr)+'</small>':''}</div>`+
-  (l.agent?`<div>Managing agent: ${esc(l.agent)}</div>`:'')+
-  (l.parties&&l.parties.length?`<div><small>Named on the filing: ${esc(l.parties.slice(0,4).join('; '))}</small></div>`:'')+
-  `<button onclick="saveLead(${i})">Save lead</button><button class="alt" onclick="analyzeLead(${i})">Run the numbers</button></div>`;
-}
-function getLeads(){return JSON.parse(localStorage.getItem('leads')||'[]');}
-function setLeads(a){localStorage.setItem('leads',JSON.stringify(a));}
-function saveLead(i){
- const l=leadRes[i],a=getLeads();
- if(a.some(x=>x.key===l.key)){$('leadMsg').textContent='Already saved.';return;}
- a.push({key:l.key,address:l.address,owner:l.owner,owner_address:l.ownerAddr,agent:l.agent,signals:l.signals.join('; '),contacted:false,followup:'',notes:''});
- setLeads(a);renderLeads();$('leadMsg').textContent='Saved.';
-}
-function updLead(key,f,v){const a=getLeads(),x=a.find(y=>y.key===key);if(x){x[f]=v;setLeads(a);if(f==='contacted')renderLeads();}}
-function delLead(key){setLeads(getLeads().filter(x=>x.key!==key));renderLeads();}
-function exportLeads(){const a=getLeads();if(a.length)download('leads.csv',toCSV(a));}
-function analyzeLead(i){$('address').value=leadRes[i].address+', NY';tab(1);}
-function renderLeads(){
- const a=getLeads();
- $('savedLeads').innerHTML=a.length?a.map(l=>`<div class="agent ${l.contacted?'called':''}"><h4>${esc(l.address)}</h4>`+
-  `<div><small>${esc(l.signals)}</small></div><div>Owner: <b>${esc(l.owner||'not found')}</b> <small>${esc(l.owner_address||'')}</small></div>`+
-  `<label><input type="checkbox" ${l.contacted?'checked':''} onchange="updLead('${l.key}','contacted',this.checked)">Contacted</label>`+
-  `<label>Follow-up date<input type="date" value="${esc(l.followup)}" onchange="updLead('${l.key}','followup',this.value)"></label>`+
-  `<label>Notes<textarea rows="2" onchange="updLead('${l.key}','notes',this.value)">${esc(l.notes)}</textarea></label>`+
-  `<a href="#" onclick="delLead('${l.key}');return false"><small>remove</small></a></div>`).join(''):'<small>No saved leads yet.</small>';
-}
-renderLeads();
-
-/* Merge phone numbers from a second source into agents you already have.
-   Matches on first + last name, and on brokerage when both sides have one. */
-function nameKey(s){
- const p=(s||'').toLowerCase().replace(/[^a-z\s]/g,' ').replace(/\b(jr|sr|ii|iii|iv)\b/g,' ').split(/\s+/).filter(Boolean);
- return p.length>=2?p[0]+' '+p[p.length-1]:p.join(' ');
-}
-function brokerKey(s){return (s||'').toLowerCase().replace(/[^a-z0-9]/g,'');}
-function importPhones(file){
- const rd=new FileReader();
- rd.onload=()=>{
-  const rows=parseCSV(rd.result.trim());
-  const keys=rows[0].map(k=>k.trim().toLowerCase());
-  const list=rows.slice(1).filter(r=>r.some(x=>x.trim())).map(r=>{const o={};keys.forEach((k,i)=>o[k]=(r[i]||'').trim());return o;});
-  const agents=getAgents(),byName={};
-  agents.forEach(a=>{const k=nameKey(a.name);(byName[k]=byName[k]||[]).push(a);});
-  let updated=0,ambiguous=0;
-  list.forEach(o=>{
-   let pool=byName[nameKey(o.name)]||[];
-   const bk=brokerKey(o.brokerage);
-   if(bk)pool=pool.filter(a=>{const ab=brokerKey(a.brokerage);return !ab||ab.includes(bk)||bk.includes(ab);});
-   if(pool.length>1){ambiguous++;return;}
-   if(pool.length!==1)return;
-   const a=pool[0];let changed=false;
-   ['phone','email','website'].forEach(f=>{if(!a[f]&&o[f]){a[f]=o[f];changed=true;}});
-   if(changed)updated++;
-  });
-  setAgents(agents);renderAgents();
-  $('agentMsg').textContent=updated+' agents updated with contact details. '+ambiguous+' skipped because the name matched more than one agent. Check each number when you call, since matches are by name.';
- };
- rd.readAsText(file);
-}
-
-/* Second live source: a realtor.com agents scraper on Apify. It returns phone numbers.
-   Agents that match someone already in your list get their phone filled in; the rest are added. */
-const APIFY_ACTOR='lentic_clockss~realtor-com-agents-scraper';
-$('apifyKey').value=localStorage.getItem('apifyKey')||'';
-function saveApify(){localStorage.setItem('apifyKey',$('apifyKey').value.trim());}
-function pickField(o,keys){
- for(const k of keys){const v=o[k];if(v)return typeof v==='string'?v:(v.name||v.number||'');}
- return '';
-}
-function mergeContacts(list){
- const agents=getAgents(),byName={};
- agents.forEach(a=>{const k=nameKey(a.name);(byName[k]=byName[k]||[]).push(a);});
- let updated=0,ambiguous=0;const fresh=[];
- list.forEach(o=>{
-  if(!o.name)return;
-  let pool=byName[nameKey(o.name)]||[];
-  const bk=brokerKey(o.brokerage);
-  if(bk)pool=pool.filter(a=>{const ab=brokerKey(a.brokerage);return !ab||ab.includes(bk)||bk.includes(ab);});
-  if(pool.length>1){ambiguous++;return;}
-  if(pool.length===1){
-   const a=pool[0];let changed=false;
-   ['phone','email','website'].forEach(f=>{if(!a[f]&&o[f]){a[f]=o[f];changed=true;}});
-   if(changed)updated++;
-   return;
+async function runLeads(){
+ if(!leadRows.length){$('leadMsg').textContent='Upload a CSV first.';return;}
+ const a=assumptions(),useLookup=$('useLookup').checked;
+ leadResults=[];
+ for(let i=0;i<leadRows.length;i++){
+  const L=leadRows[i];
+  $('leadMsg').textContent='Running lead '+(i+1)+' of '+leadRows.length+'...';
+  let arv=parseFloat(L.arv)||0,rent=parseFloat(L.rent)||0,sqft=parseFloat(L.sqft)||0,note='';
+  if(useLookup&&L.address&&(!arv||!rent)){
+   try{
+    if(!arv){const v=await rc('avm/value',{address:L.address});arv=v.price||0;}
+    if(!rent){const r=await rc('avm/rent/long-term',{address:L.address});rent=r.rent||0;}
+   }catch(e){note=e.message;}
   }
-  fresh.push(o);
- });
- setAgents(agents);
- const added=addMany(fresh);
- return {updated,ambiguous,added};
-}
-async function apifyFetch(){
- const loc=$('loc').value.trim(),tok=localStorage.getItem('apifyKey');
- if(!tok){$('agentMsg').textContent='Paste your Apify token first.';return;}
- if(!/,|^\d{5}$/.test(loc)){$('agentMsg').textContent='For this fetch, type the area as City, ST (for example New York, NY) or a ZIP code.';return;}
- if(!confirm('This runs the Apify scraper for '+loc+' and uses your Apify credits. It can take a few minutes. Continue?'))return;
- $('agentMsg').textContent='Running the scraper for '+loc+'. Keep this page open, it can take a few minutes...';
- try{
-  const r=await fetch('https://api.apify.com/v2/acts/'+APIFY_ACTOR+'/run-sync-get-dataset-items?token='+encodeURIComponent(tok),{
-   method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:loc})
-  });
-  if(!r.ok)throw new Error('Apify error '+r.status+'. Check the token, your credits, and that the area is spelled City, ST.');
-  const items=await r.json();
-  if(!items.length)throw new Error('no agents came back');
-  const limit=parseInt($('howMany').value)||50;
-  const list=items.slice(0,limit).map(o=>({
-   name:pickField(o,['name','fullName','agentName']),
-   brokerage:pickField(o,['brokerage','broker','brokerName','brokerageName','office','officeName']),
-   phone:pickField(o,['phone','directPhone','mobilePhone','officePhone']),
-   email:pickField(o,['email']),
-   website:pickField(o,['website','profileUrl','url']),
-   area:loc
-  }));
-  const res=mergeContacts(list);
-  $('agentMsg').textContent=res.updated+' existing agents got phone details, '+res.added+' new agents added, '+res.ambiguous+' skipped as ambiguous.';
- }catch(e){
-  /* Apify failed, ran out of credits, or returned nothing: fall back to the free state list. */
-  const why=e.message;
-  $('agentMsg').textContent='Apify did not work ('+why+'). Switching to the free New York State list...';
-  await liveLookup();
-  $('agentMsg').textContent='Apify did not work ('+why+'), so the free state list was used instead. Those agents have no phone numbers yet. '+$('agentMsg').textContent;
+  const d={listing:parseFloat(L.asking)||0,sqft,repairs:parseFloat(L.repairs)||0,arv,mv:arv,rent,compsText:$('comps').value};
+  const x=analyze(d,a);
+  const best=Math.max(x.flipProfit,x.rent5);
+  leadResults.push({address:L.address,asking:d.listing,arv:x.arv,maxOffer:x.maxOffer,passes70:x.passes70,flipProfit:x.flipProfit,monthly:x.monthly,coc:x.coc,verdict:x.verdict,best,note});
  }
+ leadResults.sort((p,q)=>q.best-p.best);
+ $('leadMsg').textContent='Done. Ranked by best profit, flip or rent.';
+ $('leadTable').innerHTML='<tr><th>#</th><th>Address</th><th>Asking</th><th>ARV</th><th>Max offer</th><th>70% rule</th><th>Flip profit</th><th>Cash flow/mo</th><th>CoC %</th><th>Verdict</th></tr>'+
+  leadResults.map((x,i)=>`<tr><td>${i+1}</td><td>${x.address}${x.note?' <small>('+x.note+')</small>':''}</td><td>${money(x.asking)}</td><td>${money(x.arv)}</td><td>${money(x.maxOffer)}</td><td class="${x.passes70?'good':'bad'}">${x.passes70?'Pass':'Fail'}</td><td class="${x.flipProfit>0?'good':'bad'}">${money(x.flipProfit)}</td><td class="${x.monthly>0?'good':'bad'}">${money(x.monthly)}</td><td>${x.coc.toFixed(1)}</td><td><b>${x.verdict}</b></td></tr>`).join('');
 }
-
-/* Live source: New York State Department of State open data (active licensees).
-   It has names, brokerage and business address, but no phone or email. */
-const NY_URL='https://data.ny.gov/resource/yg7h-zjbf.json';
-function nameFix(s){
- if(!s)return '';
- const parts=s.trim().split(/\s+/);
- if(parts.length<2)return s;
- const last=parts.shift();
- const cap=w=>w.charAt(0)+w.slice(1).toLowerCase();
- return parts.map(cap).join(' ')+' '+cap(last);
+function exportLeads(){
+ if(!leadResults.length)return;
+ const keys=Object.keys(leadResults[0]);
+ download('ranked-leads.csv',[keys.join(',')].concat(leadResults.map(x=>keys.map(k=>JSON.stringify(x[k]??'')).join(','))).join('\n'));
 }
-async function liveLookup(){
- const loc=$('loc').value.trim();
- if(!loc){$('agentMsg').textContent='Type a city or county first.';return;}
- const term=loc.replace(/,.*$/,'').replace(/'/g,"''").toUpperCase();
- const limit=parseInt($('howMany').value)||50;
- $('agentMsg').textContent='Fetching agents for '+loc+'...';
- try{
-  const where="license_holder_name IS NOT NULL AND (upper(business_city)='"+term+"' OR upper(county)='"+term+"')";
-  const url=NY_URL+'?$limit='+limit+'&$where='+encodeURIComponent(where);
-  const r=await fetch(url);
-  if(!r.ok)throw new Error('State data error '+r.status);
-  const rows=await r.json();
-  if(!rows.length){$('agentMsg').textContent='No agents found for '+loc+'. Try a city name or county, spelled out.';return;}
-  const list=rows.map(o=>({
-   name:nameFix(o.license_holder_name),
-   brokerage:o.business_name||'',
-   phone:'',email:'',website:'',
-   area:(o.business_city||'')+', '+(o.business_state||''),
-   license:o.license_number||''
-  }));
-  const added=addMany(list);
-  $('agentMsg').textContent=added+' agents added for '+loc+' ('+(list.length-added)+' duplicates skipped). Add phone numbers as you find them.';
- }catch(e){$('agentMsg').textContent=e.message;}
-}
-function sendToAgents(){
- const m=$('address').value.match(/,\s*([^,]+,\s*[A-Za-z]{2})\b/);
- if(m)$('loc').value=m[1].trim();
- tab(2);
-}
-
-renderDeals();
+render();
 </script>
 </body>
 </html>
