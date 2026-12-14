@@ -49,7 +49,7 @@
 
 <div class="card"><h3>Property</h3><div class="grid">
  <label>Address (street, city, state, zip)<input id="address" placeholder="123 Main St, Brooklyn, NY 11201"></label>
- <label>Asking price ($)<input id="listing" type="number"></label>
+ <label>Asking price ($), or leave blank for off-market<input id="listing" type="number"></label>
 </div>
 <details style="margin-top:10px"><summary>Optional details (the lookup fills these in, change any you know)</summary>
 <div class="grid">
@@ -358,7 +358,6 @@ function renderAgents(){
 
 /* One button: look the address up if needed, then run the numbers. */
 async function analyzeNow(){
- if(!n('listing')){$('lookupMsg').textContent='Enter the asking price first.';return;}
  const needs=!n('arvOverride')||!n('rent');
  let pre='';
  if($('address').value.trim()&&needs){
@@ -368,6 +367,13 @@ async function analyzeNow(){
  if(!n('arvOverride')&&!(n('sqft')&&compsPPSF($('comps').value))){
   $('lookupMsg').textContent=pre+$('lookupMsg').textContent+' I still need an ARV. Open Optional details and type one, or save your RentCast key so the lookup can find it.';
   return;
+ }
+ if(!n('listing')){
+  const arv=n('arvOverride')||(compsPPSF($('comps').value)*n('sqft'));
+  const maxOffer=Math.round(arv*0.7-n('repairs'));
+  if(maxOffer<=0){$('lookupMsg').textContent+=' At this value and repair cost the 70% rule leaves nothing to offer.';return;}
+  $('listing').value=maxOffer;
+  $('lookupMsg').textContent+=' No asking price entered, so I used the 70% rule max offer ('+money(maxOffer)+') as the purchase price.';
  }
  runSingle();
 }
