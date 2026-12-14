@@ -400,16 +400,25 @@ function baseLead(o){return Object.assign({address:'',regId:'',classC:0,lisPende
 
 /* HPD: buildings with the most open Class C violations */
 async function findViolationLeads(boro,limit){
- const rows=await soda('wvxf-dwi5',{
-  $select:'registrationid,block,lot,housenumber,streetname,postcode,count(*) as open_c',
-  $where:`upper(borough)='${boro}' AND class='C' AND violationstatus='Open'`,
-  $group:'registrationid,block,lot,housenumber,streetname,postcode',
-  $order:'open_c DESC',
-  $limit:limit
- });
+ /* The borough column is written differently in different copies of this dataset, so try each way until one works. */
+ const attempts=[`boroid='${BORO[boro]}'`,`boroid=${BORO[boro]}`,`upper(boro)='${boro}'`,`upper(borough)='${boro}'`];
+ let rows=null,firstErr=null;
+ for(const f of attempts){
+  try{
+   rows=await soda('wvxf-dwi5',{
+    $select:'registrationid,block,lot,housenumber,streetname,count(*) as open_c',
+    $where:`${f} AND class='C' AND violationstatus='Open'`,
+    $group:'registrationid,block,lot,housenumber,streetname',
+    $order:'open_c DESC',
+    $limit:limit
+   });
+   break;
+  }catch(e){firstErr=firstErr||e;}
+ }
+ if(!rows)throw firstErr;
  return rows.map(o=>baseLead({
   key:BORO[boro]+'-'+parseInt(o.block||0)+'-'+parseInt(o.lot||0),
-  address:[o.housenumber,o.streetname].filter(Boolean).join(' ')+', '+boro+(o.postcode?' '+String(o.postcode).split('.')[0]:''),
+  address:[o.housenumber,o.streetname].filter(Boolean).join(' ')+', '+boro,
   regId:o.registrationid||'',
   classC:parseInt(o.open_c)||0
  }));
